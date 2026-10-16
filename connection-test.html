@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot Connection Test</title>
+<style>
+:root{--bg:#fff;--fg:#111;--card:#f1f4f9;--acc:#0b5fff;--ok:#0a7d33;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#101318;--fg:#f5f5f5;--card:#1d222b;--acc:#6ea0ff;--ok:#3ddc84;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;padding:14px;font:18px system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:760px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:2px solid var(--fg);border-radius:12px;padding:10px 14px;min-height:52px}
+button{cursor:pointer;font-weight:700}.row{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+#tests div{font-size:22px;padding:4px 0}.ok{color:var(--ok)}.bad{color:var(--bad)}
+#help{font-weight:700;min-height:2em}
+pre{background:var(--card);padding:10px;border-radius:12px;height:200px;overflow:auto;font-size:14px;white-space:pre-wrap}
+small{opacity:.8}
+</style></head><body>
+<h1>Robot Connection Test</h1>
+<p>Pick how the robot is connected. The page checks it talks back, then you can wiggle the wheels.</p>
+<div class="row">
+ <button id="bSerial">🔌 USB cable / paired Bluetooth port</button>
+ <button id="bBle">📶 Bluetooth LE module</button>
+</div>
+<div class="row">
+ <input id="wsurl" value="ws://192.168.4.1:81" size="22" aria-label="WebSocket address">
+ <button id="bWs">🛜 Wi-Fi (WebSocket bridge)</button>
+ <select id="baud" aria-label="Serial speed"><option>115200</option><option>9600</option><option>38400</option></select>
+</div>
+<small>Speed only matters for serial. USB uses 115200. Wi-Fi needs a bridge that forwards WebSocket text to the robot's serial port, and this page must be opened from http:// or a local file, not https://.</small>
+<h2>Checks</h2>
+<div id="tests"></div>
+<div id="help"></div>
+<div class="row"><button id="wig" disabled>↔ Wiggle wheels</button><button id="stp" disabled>⏹ Stop</button><button id="dis" disabled>Disconnect</button></div>
+<pre id="log"></pre>
+<script>
+const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const NUS='6e400001-b5a0-f393-e0a9-e50e24dcca9e',NRX='6e400002-b5a0-f393-e0a9-e50e24dcca9e',NTX='6e400003-b5a0-f393-e0a9-e50e24dcca9e';
+let link=null,buf='',waiter=null,q=[];
+const log=t=>{const l=$('log');l.textContent+=t+'\n';l.scrollTop=l.scrollHeight};
+function feed(s){buf+=s;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!l)continue;log('RX '+l);if(waiter){const w=waiter;waiter=null;w(l)}else q.push(l)}}
+const nextLine=to=>new Promise(r=>{if(q.length)return r(q.shift());const t=setTimeout(()=>{waiter=null;r(null)},to);waiter=l=>{clearTimeout(t);r(l)}});
+async function ask(c,to=2000){q.length=0;log('TX '+c);await link.write(c+'\n');return nextLine(to)}
+// ---- transports: each returns {write, close, settle(ms to wait after opening)} ----
+async function openSerial(){
+ const p=await navigator.serial.requestPort();await p.open({baudRate:+$('baud').value});
+ const w=p.writable.getWriter(),rd=p.readable.getReader(),d=new TextDecoder();
+ (async()=>{try{for(;;){const{value,done}=await rd.read();if(done)break;feed(d.decode(value))}}catch(e){}})();
+ return{write:s=>w.write(new TextEncoder().encode(s)),close:async()=>{try{await rd.cancel();w.releaseLock();await p.close()}catch(e){}},settle:1800};}
+async function openBLE(){
+ const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[NUS,0xFFE0]});
+ const s=await d.gatt.connect();let rx,tx;
+ try{const v=await s.getPrimaryService(NUS);rx=await v.getCharacteristic(NRX);tx=await v.getCharacteristic(NTX)}
+ catch(e){const v=await s.getPrimaryService(0xFFE0);rx=tx=await v.getCharacteristic(0xFFE1)}
+ await tx.startNotifications();const dec=new TextDecoder();
+ tx.addEventListener('characteristicvaluechanged',e=>feed(dec.decode(e.target.value)));
+ return{write:async s=>{const b=new TextEncoder().encode(s);for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);await(rx.writeValueWithoutResponse?rx.writeValueWithoutResponse(c):rx.writeValue(c))}},close:async()=>d.gatt.disconnect(),settle:300};}
+function openWS(){const u=$('wsurl').value.trim();
+ if(location.protocol==='https:'&&u.startsWith('ws://')&&!/localhost|127\.0\.0\.1/.test(u))throw new Error('mixed');
+ return new Promise((res,rej)=>{const ws=new WebSocket(u);ws.onopen=()=>res({write:s=>ws.send(s),close:()=>ws.close(),settle:300});
+  ws.onerror=()=>rej(new Error('ws'));ws.onmessage=e=>feed(String(e.data))})}
+// ---- tests ----
+function row(t){const d=document.createElement('div');d.textContent='⏳ '+t;$('tests').append(d);return(ok,x)=>{d.className=ok?'ok':'bad';d.textContent=(ok?'✅ ':'❌ ')+t+(x?' — '+x:'')}}
+const HELP={
+ serial:'Check: USB cable in both ends, robot power switch ON, and the robot program (abt_interpreter) loaded to EEPROM. Try unplugging and replugging.',
+ ble:'Check: the Bluetooth module is powered, wired to the radio pins, and its speed matches RADIO_BAUD in the firmware. Pick the module in the list.',
+ ws:'Check: the bridge is running, the address is right, and this page is not on https://.'};
+async function go(kind){
+ try{if(link)await drop();$('tests').innerHTML='';$('help').textContent='';buf='';q=[];
+  const need={serial:'serial',ble:'bluetooth',ws:'WebSocket'}[kind];
+  if(!(need in navigator)&&!(need in window)){$('help').textContent='This browser cannot do that. Use Chrome or Edge (not Safari or Firefox).';return}
+  const t1=row('Open connection');link=await({serial:openSerial,ble:openBLE,ws:async()=>openWS()}[kind])();t1(true);
+  $('dis').disabled=false;await sleep(link.settle);
+  const t2=row('Robot answers HELLO');let r=null;
+  for(let i=0;i<5&&!(r&&r.startsWith('OK ABT'));i++)r=await ask('HELLO',900);
+  if(!(r&&r.startsWith('OK ABT'))){t2(false);$('help').textContent=HELP[kind];return}
+  t2(true,r);
+  const t3=row('Speed test (5 round trips)');const ts=[];
+  for(let i=0;i<5;i++){const a=performance.now();const x=await ask('HELLO',1500);if(!x){t3(false,'dropped a reply');break}ts.push(performance.now()-a)}
+  if(ts.length==5)t3(true,Math.round(ts.reduce((a,b)=>a+b)/5)+' ms average');
+  const t4=row('Stop command works');t4((await ask('STOP',2000))==='OK');
+  $('wig').disabled=$('stp').disabled=false;$('help').textContent='Ready. Lift the wheels off the ground before wiggling.';
+ }catch(e){$('help').textContent=e.message==='mixed'?'Browsers block ws:// from an https page. Open this file locally or from an http:// address.':'Could not connect. '+HELP[kind]}}
+async function drop(){try{await link.close()}catch(e){}link=null;$('dis').disabled=$('wig').disabled=$('stp').disabled=true}
+$('bSerial').onclick=()=>go('serial');$('bBle').onclick=()=>go('ble');$('bWs').onclick=()=>go('ws');
+$('dis').onclick=async()=>{await drop();$('help').textContent='Disconnected.'};
+$('stp').onclick=()=>ask('STOP');
+$('wig').onclick=async()=>{if(!confirm('Are the robot wheels off the ground?'))return;await ask('S 30 -30 300',3000);await ask('S -30 30 300',3000)};
+</script></body></html>
