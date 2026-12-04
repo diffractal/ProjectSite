@@ -168,6 +168,21 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
     </div>
 
     <div>
+      <label for="tone">Frame tones</label>
+      <select id="tone">
+        <option value="bw">Black and white</option>
+        <option value="grey">Greyscale</option>
+      </select>
+    </div>
+
+    <div id="thrBox">
+      <label for="thr">Black / white threshold: <span id="thrOut"></span></label>
+      <input id="thr" type="range" min="1" max="99" step="1" value="50">
+      <label class="check"><input id="athr" type="checkbox" checked> Auto: best split across all frames</label>
+      <div class="hint">Pixels darker than the threshold print black, everything else white. Raise it to thicken soft or faint lines.</div>
+    </div>
+
+    <div>
       <label for="aborder">Blank border (<span class="u">in</span>)</label>
       <input id="aborder" type="number" step="any" min="0" value="0.5">
       <div class="hint">Margin around the picture. Registration marks sit in it.</div>
@@ -200,6 +215,10 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
 
 <script>
 /* Changelog
+   v0.8  Animation frames can be black and white (default) or greyscale; the threshold control only shows
+         for black and white.
+   v0.7  Animation frames are now pure black and white (threshold) instead of greyscale. The threshold is
+         automatic (one Otsu split across all frames, so they stay consistent) or set by hand.
    v0.6  Animation mode (barrier-grid / Scanimation): upload frames, get an interleaved image sheet and a
          line overlay as PNGs. Period snaps to whole printer pixels. Patterns / Animation mode toggle.
    v0.5  New patterns: concentric circles, radial sunburst, square dot lattice, hex dot lattice.
@@ -211,7 +230,7 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
          draw each edge once; preview updates are debounced.
    v0.2  Penrose tiling pattern; version label.
    v0.1  Lines, square, isometric and hex patterns; PNG/SVG export. */
-const VERSION = 'v0.6';
+const VERSION = 'v0.8';
 const $ = id => document.getElementById(id);
 const f = n => Math.round(n * 1e5) / 1e5;
 const INCH = { in: 1, mm: 1 / 25.4 };
@@ -494,7 +513,7 @@ $('svg').onclick = () => {
 /* ---------- Animation mode (barrier grid) ----------
    Layout, in printer pixels: the picture area is nP whole periods wide, centered in the sheet.
    One period = N strips of S px. Strip j of every period shows frame j, filled with that frame's
-   average over the whole period window (so every frame is sampled at the same place and the
+   average over the whole period window, then thresholded to black or white (so every frame is sampled at the same place and the
    animation does not jitter sideways). The overlay is opaque except one S-px slit per period, aligned
    with strip 0, so lined up it shows frame 1 and sliding it right by S px shows frame 2, and so on. */
 const FR = [], MAXF = 16;
@@ -513,7 +532,7 @@ function amodel() {
   if (phPx < 1 || pwMax < Ppx) return { err: 'The border is too large, or the line spacing too wide, for this sheet.' };
   const nP = Math.floor(pwMax / Ppx), x0 = bpx + Math.floor((pwMax - nP * Ppx) / 2);
   return { N, W, H, b, dpi, pxW, pxH, S, Ppx, P: Ppx / dpi, nP, x0, y0: bpx, phPx,
-           rw: nP * Ppx / dpi, rh: phPx / dpi, fit: $('fit').value,
+           rw: nP * Ppx / dpi, rh: phPx / dpi, fit: $('fit').value, tone: $('tone').value,
            marks: $('marks').checked && b >= 0.2, mirror: $('mirror').checked };
 }
 
@@ -529,45 +548,69 @@ function shrinkTo(img, tw, th) {        // halve repeatedly so big downscales st
   return cur;
 }
 
-function buildFrames(m, rows) {         // one canvas per frame: nP columns (one per period) by `rows`, greyscale
-  return FR.map(fr => {
+function otsu(h) {                     // best black/white split of a 256-bin histogram; returns the first white level
+  let tot = 0, sum = 0;
+  for (let i = 0; i < 256; i++) { tot += h[i]; sum += i * h[i]; }
+  let wB = 0, sB = 0, best = -1, t = 127;
+  for (let i = 0; i < 256; i++) {
+    wB += h[i]; if (!wB) continue;
+    const wF = tot - wB; if (!wF) break;
+    sB += i * h[i];
+    const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF);
+    if (v > best) { best = v; t = i; }
+  }
+  return t + 1;
+}
+
+function buildFrames(m, rows, thr) {    // one canvas per frame: nP columns (one per period) by `rows`, black/white or greyscale
+  const raw = FR.map(fr => {
     const iw = fr.img.naturalWidth, ih = fr.img.naturalHeight;
     const k = (m.fit === 'fill' ? Math.max : Math.min)(m.rw / iw, m.rh / ih);   // inches per source pixel
     const dw = iw * k, dh = ih * k, dx = (m.rw - dw) / 2, dy = (m.rh - dh) / 2;
     const src = shrinkTo(fr.img, dw / m.P, dh * rows / m.rh);
     const c = document.createElement('canvas'); c.width = m.nP; c.height = rows;
     const x = c.getContext('2d', { willReadFrequently: true });
-    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, rows);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, rows);       // transparent frames and fit bars land on white
     x.imageSmoothingQuality = 'high';
     x.setTransform(1 / m.P, 0, 0, rows / m.rh, 0, 0);
     x.drawImage(src, dx, dy, dw, dh);
     x.setTransform(1, 0, 0, 1, 0, 0);
-    const d = x.getImageData(0, 0, c.width, rows), a = d.data;
-    for (let i = 0; i < a.length; i += 4) {
-      const g = Math.round(0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2]);
-      a[i] = a[i + 1] = a[i + 2] = g; a[i + 3] = 255;
-    }
-    x.putImageData(d, 0, 0);
-    return c;
+    const d = x.getImageData(0, 0, c.width, rows), a = d.data, g = new Uint8Array(a.length / 4);
+    for (let i = 0, n = 0; i < a.length; i += 4, n++) g[n] = Math.round(0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2]);
+    return { c, x, d, g };
   });
+  const bw = m.tone !== 'grey';
+  if (bw && thr == null) {              // auto: one split for all frames so they stay consistent with each other
+    const h = new Array(256).fill(0);
+    for (const r of raw) for (const v of r.g) h[v]++;
+    thr = otsu(h);
+  }
+  const frames = raw.map(r => {
+    const a = r.d.data;
+    for (let i = 0, n = 0; i < a.length; i += 4, n++) { const v = bw ? (r.g[n] < thr ? 0 : 255) : r.g[n]; a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255; }
+    r.x.putImageData(r.d, 0, 0);
+    return r.c;
+  });
+  return { frames, thr };
 }
 
-function drawMarks(ctx, s, m) {         // s = pixels per inch; small crosshairs in the four corners of the border
+function drawMarks(ctx, s, m) {         // s = pixels per inch; crosshairs in the four corners, snapped to whole pixels so they stay pure black
   if (!m.marks) return;
-  const a = Math.min(0.12, m.b / 2 - 0.02), e = m.b / 2;
-  ctx.save(); ctx.scale(s, s);
-  ctx.strokeStyle = '#000'; ctx.lineWidth = 0.01; ctx.beginPath();
-  for (const [cx, cy] of [[e, e], [m.W - e, e], [e, m.H - e], [m.W - e, m.H - e]]) {
-    ctx.moveTo(cx - a, cy); ctx.lineTo(cx + a, cy); ctx.moveTo(cx, cy - a); ctx.lineTo(cx, cy + a);
+  const cw = ctx.canvas.width, ch = ctx.canvas.height;
+  const lw = Math.max(1, Math.round(0.01 * s)), h = Math.floor(lw / 2);
+  const arm = Math.max(1, Math.round(Math.min(0.12, m.b / 2 - 0.02) * s)), e = Math.round(m.b / 2 * s);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000';
+  for (const cx of [e, cw - e]) for (const cy of [e, ch - e]) {
+    ctx.fillRect(cx - arm, cy - h, 2 * arm, lw); ctx.fillRect(cx - h, cy - arm, lw, 2 * arm);
   }
-  ctx.stroke(); ctx.restore();
+  ctx.restore();
 }
 
 function imageSheet(m) {
   const cv = document.createElement('canvas'); cv.width = m.pxW; cv.height = m.pxH;
   const ctx = cv.getContext('2d');
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
-  const fr = buildFrames(m, m.phPx);
+  const fr = buildFrames(m, m.phPx, m.thr).frames;
   ctx.imageSmoothingEnabled = false;
   for (let p = 0; p < m.nP; p++)
     for (let j = 0; j < m.N; j++)
@@ -628,7 +671,15 @@ function renderAnim() {
   warn.textContent = warns.join(' ');
   off(false); $('dlimg').disabled = $('dlov').disabled = tooBig;
   const s = 1100 / Math.max(m.W, m.H), rows = Math.max(2, Math.round(m.rh * s));
-  prev = { m, s, frames: buildFrames(m, rows) };
+  const bw = m.tone !== 'grey';
+  $('thrBox').hidden = !bw;
+  const res = buildFrames(m, rows, $('athr').checked ? null : Math.round($('thr').value / 100 * 255));
+  m.thr = res.thr;
+  if (bw) {
+    if ($('athr').checked) $('thr').value = Math.min(99, Math.max(1, Math.round(res.thr / 2.55)));
+    $('thrOut').textContent = `${Math.round(res.thr / 2.55)}%`;
+  }
+  prev = { m, s, frames: res.frames };
   const cv = $('acv'); cv.width = Math.round(m.W * s); cv.height = Math.round(m.H * s);
   $('fslide').max = m.N; curFrame = Math.min(curFrame, m.N - 1); $('fslide').value = curFrame + 1;
   drawPreview();
@@ -692,7 +743,8 @@ document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => {
   if (!a) stopPlay();
   clearTimeout(timer); draw();
 });
-['aw', 'ah', 'adpi', 'aperiod', 'aborder', 'fit', 'marks', 'mirror'].forEach(id => $(id).addEventListener('input', schedule));
+$('thr').addEventListener('input', () => { $('athr').checked = false; });
+['aw', 'ah', 'adpi', 'aperiod', 'aborder', 'fit', 'tone', 'marks', 'mirror', 'thr', 'athr'].forEach(id => $(id).addEventListener('input', schedule));
 
 /* export */
 function exportAnim(kind, btn) {
