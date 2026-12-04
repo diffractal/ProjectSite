@@ -49,6 +49,20 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
   .app{grid-template-columns:1fr} aside{position:static;max-height:none;border:0}
   main{padding:1rem 1rem 2rem} canvas{max-height:none}
 }
+
+[hidden]{display:none !important}
+.grp{display:flex;flex-direction:column;gap:1.1rem}
+#flist{list-style:none;margin:.6rem 0 0;padding:0;display:flex;flex-direction:column;gap:.35rem}
+#flist li{display:grid;grid-template-columns:1.2rem 2.6rem 1fr auto;gap:.5rem;align-items:center;font-size:.8rem}
+#flist .n{font-variant-numeric:tabular-nums;text-align:right;color:color-mix(in srgb,var(--ink) 62%,transparent)}
+#flist img{width:2.6rem;height:1.9rem;object-fit:cover;border:1px solid var(--rule);border-radius:3px;background:#fff}
+#flist .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#flist .ops{display:flex;gap:.2rem}
+.mini{padding:.15rem .45rem;font-size:.8rem;line-height:1.2;border-radius:4px}
+#animBar{display:flex;align-items:center;gap:.8rem;width:min(100%,34rem)}
+#animBar button{min-width:5rem}
+#animBar input{flex:1}
+#flab{font-size:.85rem;white-space:nowrap;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -56,12 +70,15 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
 <aside>
   <div>
     <h1>Moiré pattern maker</h1>
-    <p class="lede">Black-on-white patterns sized for printing.</p>
+    <p class="lede" id="lede">Black-on-white patterns sized for printing.</p>
   </div>
 
   <div>
-    <label for="pattern">Pattern</label>
-    <select id="pattern"></select>
+    <span class="lab">Mode</span>
+    <div class="seg">
+      <label><input type="radio" name="mode" value="pattern" checked><span>Patterns</span></label>
+      <label><input type="radio" name="mode" value="anim"><span>Animation</span></label>
+    </div>
   </div>
 
   <div>
@@ -72,46 +89,110 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
     </div>
   </div>
 
-  <div class="row">
-    <div><label for="w">Width (<span class="u">in</span>)</label><input id="w" type="number" step="any" min="0" value="8.5"></div>
-    <div><label for="h">Height (<span class="u">in</span>)</label><input id="h" type="number" step="any" min="0" value="11"></div>
+  <div class="grp" id="patCtl">
+    <div>
+      <label for="pattern">Pattern</label>
+      <select id="pattern"></select>
+    </div>
+
+    <div class="row">
+      <div><label for="w">Width (<span class="u">in</span>)</label><input id="w" type="number" step="any" min="0" value="8.5"></div>
+      <div><label for="h">Height (<span class="u">in</span>)</label><input id="h" type="number" step="any" min="0" value="11"></div>
+    </div>
+
+    <div>
+      <label for="dpi">Resolution (pixels per inch)</label>
+      <input id="dpi" type="number" step="50" min="50" value="600">
+    </div>
+
+    <div>
+      <label for="pitch">Grid spacing (<span class="u">in</span>)</label>
+      <input id="pitch" type="number" step="any" min="0" value="0.1">
+      <div class="hint" id="pitchHint"></div>
+    </div>
+
+    <div>
+      <label for="duty"><span id="dutyName">Line thickness</span>: <span id="dutyOut"></span></label>
+      <input id="duty" type="range" min="1" max="90" step="0.1" value="50">
+      <label class="check"><input id="auto" type="checkbox" checked> Auto: about 50% of the area black</label>
+    </div>
+
+    <div>
+      <label for="border">Blank border (<span class="u">in</span>)</label>
+      <input id="border" type="number" step="any" min="0" value="0.5">
+      <div class="hint">Margin around the pattern with no lines.</div>
+    </div>
+
+    <label class="check"><input id="invert" type="checkbox"> Invert (white lines on black)</label>
+
+    <div class="btns">
+      <button id="png">Download PNG</button>
+      <button id="svg" class="alt">Download SVG</button>
+    </div>
   </div>
 
-  <div>
-    <label for="dpi">Resolution (pixels per inch)</label>
-    <input id="dpi" type="number" step="50" min="50" value="600">
-  </div>
+  <div class="grp" id="animCtl" hidden>
+    <div>
+      <span class="lab">Frames <span id="fcount" class="hint"></span></span>
+      <input id="files" type="file" accept="image/*" multiple hidden>
+      <div class="btns">
+        <button id="addf" type="button">Add images…</button>
+        <button id="clearf" type="button" class="alt">Clear all</button>
+      </div>
+      <ul id="flist"></ul>
+      <div class="hint">Frame 1 shows when the two sheets are lined up. Sliding the overlay to the right steps through the frames, and it loops. 6 to 8 frames works well; more frames make the image dimmer. New files are added in filename order.</div>
+    </div>
 
-  <div>
-    <label for="pitch">Grid spacing (<span class="u">in</span>)</label>
-    <input id="pitch" type="number" step="any" min="0" value="0.1">
-    <div class="hint" id="pitchHint"></div>
-  </div>
+    <div class="row">
+      <div><label for="aw">Width (<span class="u">in</span>)</label><input id="aw" type="number" step="any" min="0" value="11"></div>
+      <div><label for="ah">Height (<span class="u">in</span>)</label><input id="ah" type="number" step="any" min="0" value="8.5"></div>
+    </div>
 
-  <div>
-    <label for="duty"><span id="dutyName">Line thickness</span>: <span id="dutyOut"></span></label>
-    <input id="duty" type="range" min="1" max="90" step="0.1" value="50">
-    <label class="check"><input id="auto" type="checkbox" checked> Auto: about 50% of the area black</label>
-  </div>
+    <div>
+      <label for="adpi">Resolution (pixels per inch)</label>
+      <input id="adpi" type="number" step="50" min="50" value="1200">
+    </div>
 
-  <div>
-    <label for="border">Blank border (<span class="u">in</span>)</label>
-    <input id="border" type="number" step="any" min="0" value="0.5">
-    <div class="hint">Margin around the pattern with no lines.</div>
-  </div>
+    <div>
+      <label for="aperiod">Overlay line spacing (<span class="u">in</span>)</label>
+      <input id="aperiod" type="number" step="any" min="0" value="0.08">
+      <div class="hint">One full animation cycle. Each frame gets 1/N of it. <span id="aperiodHint"></span></div>
+    </div>
 
-  <label class="check"><input id="invert" type="checkbox"> Invert (white lines on black)</label>
+    <div>
+      <label for="fit">Frame scaling</label>
+      <select id="fit">
+        <option value="fit">Fit (whole frame, white bars if needed)</option>
+        <option value="fill">Fill (crop to cover the picture area)</option>
+      </select>
+    </div>
 
-  <div class="btns">
-    <button id="png">Download PNG</button>
-    <button id="svg" class="alt">Download SVG</button>
+    <div>
+      <label for="aborder">Blank border (<span class="u">in</span>)</label>
+      <input id="aborder" type="number" step="any" min="0" value="0.5">
+      <div class="hint">Margin around the picture. Registration marks sit in it.</div>
+    </div>
+
+    <label class="check"><input id="marks" type="checkbox" checked> Registration marks</label>
+    <label class="check"><input id="mirror" type="checkbox"> Mirror overlay (to print on the back)</label>
+
+    <div class="btns">
+      <button id="dlimg" type="button">Image sheet PNG</button>
+      <button id="dlov" type="button" class="alt">Overlay PNG</button>
+    </div>
   </div>
 
   <footer>Moiré pattern maker <span id="ver"></span></footer>
 </aside>
 
 <main>
-  <div class="sheet"><canvas id="cv" width="10" height="10"></canvas></div>
+  <div class="sheet" id="patSheet"><canvas id="cv" width="10" height="10"></canvas></div>
+  <div class="sheet" id="animSheet" hidden><canvas id="acv" width="10" height="10"></canvas></div>
+  <div id="animBar" hidden>
+    <button id="play" type="button">Play</button>
+    <input id="fslide" type="range" min="1" max="2" step="1" value="1" aria-label="Frame">
+    <span id="flab"></span>
+  </div>
   <p id="info"></p>
   <p id="warn"></p>
 </main>
@@ -119,6 +200,8 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
 
 <script>
 /* Changelog
+   v0.6  Animation mode (barrier-grid / Scanimation): upload frames, get an interleaved image sheet and a
+         line overlay as PNGs. Period snaps to whole printer pixels. Patterns / Animation mode toggle.
    v0.5  New patterns: concentric circles, radial sunburst, square dot lattice, hex dot lattice.
          Patterns can now be filled shapes (rays, dots) as well as stroked lines; the thickness label
          and readout adapt to the pattern.
@@ -128,7 +211,7 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
          draw each edge once; preview updates are debounced.
    v0.2  Penrose tiling pattern; version label.
    v0.1  Lines, square, isometric and hex patterns; PNG/SVG export. */
-const VERSION = 'v0.5';
+const VERSION = 'v0.6';
 const $ = id => document.getElementById(id);
 const f = n => Math.round(n * 1e5) / 1e5;
 const INCH = { in: 1, mm: 1 / 25.4 };
@@ -325,7 +408,7 @@ function paint(ctx, s, m) {
 }
 
 let timer;
-const schedule = () => { clearTimeout(timer); $('info').textContent = 'Rendering…'; timer = setTimeout(render, 60); };
+const schedule = () => { clearTimeout(timer); $('info').textContent = 'Rendering…'; timer = setTimeout(draw, 60); };
 
 function render() {
   const m = model(), info = $('info'), warn = $('warn');
@@ -360,7 +443,7 @@ $('duty').oninput = () => { $('auto').checked = false; schedule(); };
 $('pattern').onchange = () => { applyAuto(); schedule(); };
 document.querySelectorAll('input[name=unit]').forEach(r => r.onchange = () => {
   const k = INCH[unit] / INCH[r.value], dp = r.value === 'in' ? 3 : 2;
-  for (const id of ['w', 'h', 'pitch', 'border']) { const v = num(id); if (isFinite(v)) $(id).value = +(v * k).toFixed(dp); }
+  for (const id of ['w', 'h', 'pitch', 'border', 'aw', 'ah', 'aperiod', 'aborder']) { const v = num(id); if (isFinite(v)) $(id).value = +(v * k).toFixed(dp); }
   unit = r.value;
   document.querySelectorAll('.u').forEach(e => e.textContent = unit);
   schedule();
@@ -407,6 +490,233 @@ $('svg').onclick = () => {
     `<g clip-path="url(#c)"><path d="${toSvgD(m.path, m)}" ${look}/></g></svg>`;
   save(new Blob([svg], { type: 'image/svg+xml' }), 'svg');
 };
+
+/* ---------- Animation mode (barrier grid) ----------
+   Layout, in printer pixels: the picture area is nP whole periods wide, centered in the sheet.
+   One period = N strips of S px. Strip j of every period shows frame j, filled with that frame's
+   average over the whole period window (so every frame is sampled at the same place and the
+   animation does not jitter sideways). The overlay is opaque except one S-px slit per period, aligned
+   with strip 0, so lined up it shows frame 1 and sliding it right by S px shows frame 2, and so on. */
+const FR = [], MAXF = 16;
+let mode = 'pattern', alast = null, prev = null, curFrame = 0, playTimer = null, loadMsg = '';
+
+function draw() { if (mode === 'pattern') render(); else renderAnim(); }
+
+function amodel() {
+  const u = INCH[unit], N = FR.length;
+  if (N < 2) return { err: 'Add at least two frames (up to ' + MAXF + ') to build an animation.' };
+  const W = num('aw') * u, H = num('ah') * u, b = (num('aborder') || 0) * u, dpi = num('adpi'), P0 = num('aperiod') * u;
+  if (![W, H, P0, dpi].every(v => v > 0) || !(b >= 0)) return { err: 'Enter positive values for size, resolution and line spacing.' };
+  const pxW = Math.round(W * dpi), pxH = Math.round(H * dpi), bpx = Math.round(b * dpi);
+  const S = Math.max(1, Math.round(P0 * dpi / N)), Ppx = S * N;
+  const pwMax = pxW - 2 * bpx, phPx = pxH - 2 * bpx;
+  if (phPx < 1 || pwMax < Ppx) return { err: 'The border is too large, or the line spacing too wide, for this sheet.' };
+  const nP = Math.floor(pwMax / Ppx), x0 = bpx + Math.floor((pwMax - nP * Ppx) / 2);
+  return { N, W, H, b, dpi, pxW, pxH, S, Ppx, P: Ppx / dpi, nP, x0, y0: bpx, phPx,
+           rw: nP * Ppx / dpi, rh: phPx / dpi, fit: $('fit').value,
+           marks: $('marks').checked && b >= 0.2, mirror: $('mirror').checked };
+}
+
+function shrinkTo(img, tw, th) {        // halve repeatedly so big downscales stay smooth
+  let cur = img, cw = img.naturalWidth, ch = img.naturalHeight;
+  tw = Math.max(1, tw); th = Math.max(1, th);
+  while (cw > 2 * tw || ch > 2 * th) {
+    const nw = cw > 2 * tw ? Math.ceil(cw / 2) : cw, nh = ch > 2 * th ? Math.ceil(ch / 2) : ch;
+    const c = document.createElement('canvas'); c.width = nw; c.height = nh;
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, nw, nh);
+    cur = c; cw = nw; ch = nh;
+  }
+  return cur;
+}
+
+function buildFrames(m, rows) {         // one canvas per frame: nP columns (one per period) by `rows`, greyscale
+  return FR.map(fr => {
+    const iw = fr.img.naturalWidth, ih = fr.img.naturalHeight;
+    const k = (m.fit === 'fill' ? Math.max : Math.min)(m.rw / iw, m.rh / ih);   // inches per source pixel
+    const dw = iw * k, dh = ih * k, dx = (m.rw - dw) / 2, dy = (m.rh - dh) / 2;
+    const src = shrinkTo(fr.img, dw / m.P, dh * rows / m.rh);
+    const c = document.createElement('canvas'); c.width = m.nP; c.height = rows;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, rows);
+    x.imageSmoothingQuality = 'high';
+    x.setTransform(1 / m.P, 0, 0, rows / m.rh, 0, 0);
+    x.drawImage(src, dx, dy, dw, dh);
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    const d = x.getImageData(0, 0, c.width, rows), a = d.data;
+    for (let i = 0; i < a.length; i += 4) {
+      const g = Math.round(0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2]);
+      a[i] = a[i + 1] = a[i + 2] = g; a[i + 3] = 255;
+    }
+    x.putImageData(d, 0, 0);
+    return c;
+  });
+}
+
+function drawMarks(ctx, s, m) {         // s = pixels per inch; small crosshairs in the four corners of the border
+  if (!m.marks) return;
+  const a = Math.min(0.12, m.b / 2 - 0.02), e = m.b / 2;
+  ctx.save(); ctx.scale(s, s);
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 0.01; ctx.beginPath();
+  for (const [cx, cy] of [[e, e], [m.W - e, e], [e, m.H - e], [m.W - e, m.H - e]]) {
+    ctx.moveTo(cx - a, cy); ctx.lineTo(cx + a, cy); ctx.moveTo(cx, cy - a); ctx.lineTo(cx, cy + a);
+  }
+  ctx.stroke(); ctx.restore();
+}
+
+function imageSheet(m) {
+  const cv = document.createElement('canvas'); cv.width = m.pxW; cv.height = m.pxH;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const fr = buildFrames(m, m.phPx);
+  ctx.imageSmoothingEnabled = false;
+  for (let p = 0; p < m.nP; p++)
+    for (let j = 0; j < m.N; j++)
+      ctx.drawImage(fr[j], p, 0, 1, m.phPx, m.x0 + p * m.Ppx + j * m.S, m.y0, m.S, m.phPx);
+  drawMarks(ctx, m.dpi, m);
+  return cv;
+}
+
+function overlaySheet(m) {              // transparent background: only the opaque bars are ink
+  const cv = document.createElement('canvas'); cv.width = m.pxW; cv.height = m.pxH;
+  const ctx = cv.getContext('2d');
+  if (m.mirror) { ctx.translate(cv.width, 0); ctx.scale(-1, 1); }
+  ctx.fillStyle = '#000';
+  for (let k = -1; k <= m.nP; k++)      // one extra period each side so the bars still cover the picture while sliding
+    ctx.fillRect(m.x0 + k * m.Ppx + m.S, m.y0, m.Ppx - m.S, m.phPx);
+  drawMarks(ctx, m.dpi, m);
+  return cv;
+}
+
+function drawPreview() {
+  if (!prev) return;
+  const { m, s, frames } = prev, cv = $('acv'), ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.imageSmoothingEnabled = false;
+  const j = curFrame % m.N;
+  ctx.drawImage(frames[j], m.x0 / m.dpi * s, m.y0 / m.dpi * s, m.rw * s, m.rh * s);
+  drawMarks(ctx, s, m);
+  $('flab').textContent = `Frame ${j + 1} of ${m.N}`;
+}
+
+function renderAnim() {
+  const m = amodel(), info = $('info'), warn = $('warn');
+  $('fcount').textContent = FR.length ? `(${FR.length})` : '';
+  const off = v => { $('dlimg').disabled = $('dlov').disabled = $('play').disabled = $('fslide').disabled = v; };
+  if (m.err) {
+    alast = null; prev = null; stopPlay(); off(true);
+    info.textContent = ''; warn.textContent = [m.err, loadMsg].filter(Boolean).join(' ');
+    const cv = $('acv'); cv.width = 600; cv.height = 360;
+    const x = cv.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 360);
+    x.fillStyle = '#888'; x.font = '20px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('Nothing to preview yet', 300, 185);
+    $('flab').textContent = '';
+    return;
+  }
+  alast = m;
+  const mp = m.pxW * m.pxH / 1e6, tooBig = mp > 150 || Math.max(m.pxW, m.pxH) > 32000, warns = [];
+  const slitMm = m.S / m.dpi * 25.4, dg = unit === 'in' ? 4 : 3;
+  if (tooBig) warns.push('The sheet is too large for a browser canvas. Lower the resolution or the size.');
+  if (slitMm < 0.15) warns.push(`The overlay slit is only ${slitMm.toFixed(2)} mm and may close up when printed. Raise the line spacing or use fewer frames.`);
+  if (m.N > 10) warns.push('More than 10 frames makes the image quite dim; 6 to 8 usually looks best.');
+  if ($('marks').checked && !m.marks) warns.push('Registration marks need a blank border of at least 0.2 in.');
+  if (loadMsg) warns.push(loadMsg);
+  $('aperiodHint').textContent = `Snapped to ${+(m.P / INCH[unit]).toFixed(dg)} ${unit} (${m.Ppx} px): each strip is ${m.S} px, ${slitMm.toFixed(2)} mm.`;
+  const sz = x => +(x / INCH[unit]).toFixed(unit === 'in' ? 3 : 1);
+  info.textContent = `${m.N} frames · ${sz(m.W)} × ${sz(m.H)} ${unit} · ${m.pxW} × ${m.pxH} px (${mp.toFixed(1)} MP) · ${m.nP} periods across. ` +
+    'The preview simulates the view through the overlay. Print both files at 100% (actual size).';
+  warn.textContent = warns.join(' ');
+  off(false); $('dlimg').disabled = $('dlov').disabled = tooBig;
+  const s = 1100 / Math.max(m.W, m.H), rows = Math.max(2, Math.round(m.rh * s));
+  prev = { m, s, frames: buildFrames(m, rows) };
+  const cv = $('acv'); cv.width = Math.round(m.W * s); cv.height = Math.round(m.H * s);
+  $('fslide').max = m.N; curFrame = Math.min(curFrame, m.N - 1); $('fslide').value = curFrame + 1;
+  drawPreview();
+}
+
+/* frame list */
+function renderList() {
+  const ul = $('flist'); ul.textContent = '';
+  const move = (i, d) => { const j = i + d; if (j < 0 || j >= FR.length) return; [FR[i], FR[j]] = [FR[j], FR[i]]; renderList(); schedule(); };
+  const btn = (txt, label, fn, dis) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mini alt';
+    b.textContent = txt; b.title = b.ariaLabel = label; b.disabled = !!dis; b.onclick = fn; return b;
+  };
+  FR.forEach((fr, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="n"></span><img alt=""><span class="nm"></span><span class="ops"></span>';
+    li.querySelector('.n').textContent = i + 1;
+    li.querySelector('img').src = fr.url;
+    const nm = li.querySelector('.nm'); nm.textContent = fr.name; nm.title = fr.name;
+    li.querySelector('.ops').append(
+      btn('↑', 'Move up', () => move(i, -1), i === 0),
+      btn('↓', 'Move down', () => move(i, 1), i === FR.length - 1),
+      btn('✕', 'Remove frame', () => { URL.revokeObjectURL(fr.url); FR.splice(i, 1); loadMsg = ''; renderList(); schedule(); }));
+    ul.append(li);
+  });
+}
+$('addf').onclick = () => $('files').click();
+$('clearf').onclick = () => { FR.forEach(fr => URL.revokeObjectURL(fr.url)); FR.length = 0; loadMsg = ''; renderList(); schedule(); };
+$('files').onchange = async e => {
+  const files = [...e.target.files].filter(file => file.type.startsWith('image/'))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  e.target.value = ''; loadMsg = '';
+  const bad = [];
+  for (const file of files) {
+    if (FR.length >= MAXF) { loadMsg = `Only the first ${MAXF} frames are used.`; break; }
+    const url = URL.createObjectURL(file), img = new Image(); img.src = url;
+    try { await img.decode(); if (!img.naturalWidth || !img.naturalHeight) throw 0; FR.push({ name: file.name, url, img }); }
+    catch { URL.revokeObjectURL(url); bad.push(file.name); }
+  }
+  if (bad.length) loadMsg = `Could not read: ${bad.join(', ')}. ${loadMsg}`.trim();
+  renderList(); schedule();
+};
+
+/* preview playback */
+function stopPlay() { clearInterval(playTimer); playTimer = null; $('play').textContent = 'Play'; }
+$('play').onclick = () => {
+  if (playTimer) return stopPlay();
+  $('play').textContent = 'Pause';
+  playTimer = setInterval(() => { if (!prev) return; curFrame = (curFrame + 1) % prev.m.N; $('fslide').value = curFrame + 1; drawPreview(); }, 125);
+};
+$('fslide').oninput = () => { stopPlay(); curFrame = $('fslide').value - 1; drawPreview(); };
+
+/* mode toggle + inputs */
+document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => {
+  mode = r.value;
+  const a = mode === 'anim';
+  $('patCtl').hidden = $('patSheet').hidden = a;
+  $('animCtl').hidden = $('animSheet').hidden = $('animBar').hidden = !a;
+  $('lede').textContent = a ? 'Barrier-grid animation: print the image sheet on paper and the overlay on transparency, then slide the overlay.'
+                            : 'Black-on-white patterns sized for printing.';
+  if (!a) stopPlay();
+  clearTimeout(timer); draw();
+});
+['aw', 'ah', 'adpi', 'aperiod', 'aborder', 'fit', 'marks', 'mirror'].forEach(id => $(id).addEventListener('input', schedule));
+
+/* export */
+function exportAnim(kind, btn) {
+  if (!alast) return;
+  const m = alast, label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Rendering…';
+  setTimeout(() => {
+    let cv;
+    try { cv = kind === 'image' ? imageSheet(m) : overlaySheet(m); } catch (err) { cv = null; }
+    const done = () => { btn.textContent = label; btn.disabled = false; };
+    if (!cv) { $('warn').textContent = 'The browser could not build an image this large.'; return done(); }
+    cv.toBlob(async b => {
+      if (b) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(await addDpi(b, m.dpi));
+        a.download = `moire-anim-${kind}-${m.N}f-${$('aw').value}x${$('ah').value}${unit}-${m.dpi}dpi.png`;
+        a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      } else $('warn').textContent = 'The browser could not create an image this large.';
+      done();
+    }, 'image/png');
+  }, 30);
+}
+$('dlimg').onclick = () => exportAnim('image', $('dlimg'));
+$('dlov').onclick = () => exportAnim('overlay', $('dlov'));
 
 applyAuto(); render();
 </script>
