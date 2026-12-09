@@ -63,6 +63,16 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
 #animBar button{min-width:5rem}
 #animBar input{flex:1}
 #flab{font-size:.85rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+#viewBar{display:flex;justify-content:center}
+#alignBar{display:flex;align-items:center;justify-content:center;gap:.8rem;width:min(100%,34rem)}
+#alignBar button{min-width:3rem}
+#allab{font-size:.85rem;font-variant-numeric:tabular-nums;text-align:center}
+#algn{cursor:grab;touch-action:none}
+#algn.drag{cursor:grabbing}
+#algn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#flist li{padding:.1rem .25rem;border-radius:4px}
+#flist li.sel{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+#flist li.pick .nm,#flist li.pick img{cursor:pointer}
 </style>
 </head>
 <body>
@@ -143,6 +153,37 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
       <div class="hint">Frame 1 shows when the two sheets are lined up. Sliding the overlay to the right steps through the frames, and it loops. 6 to 8 frames works well; more frames make the image dimmer. New files are added in filename order.</div>
     </div>
 
+    <div class="grp">
+      <span class="lab">Alignment <span id="alwho" class="hint"></span></span>
+      <div class="row">
+        <div><label for="alx">Shift X (px)</label><input id="alx" type="number" step="1" value="0"></div>
+        <div><label for="aly">Shift Y (px)</label><input id="aly" type="number" step="1" value="0"></div>
+      </div>
+      <div class="btns">
+        <button id="alreset" type="button" class="alt">Reset this frame</button>
+        <button id="alresetall" type="button" class="alt">Reset all</button>
+      </div>
+      <div>
+        <label for="alref">Align to</label>
+        <select id="alref"><option value="prev">Previous frame</option><option value="first">Frame 1</option></select>
+      </div>
+      <div>
+        <label for="alstyle">Overlay style</label>
+        <select id="alstyle"><option value="blend">Transparency</option><option value="tint">Tinted (cyan / red)</option></select>
+      </div>
+      <div id="alblendBox">
+        <label for="alblend">Transparency of this frame: <span id="alblendOut">50%</span></label>
+        <input id="alblend" type="range" min="5" max="95" step="5" value="50">
+      </div>
+      <div id="altintHint" class="hint" hidden>Cyan lines are the reference frame, red lines are the frame you are moving, black is where they overlap.</div>
+      <div>
+        <label for="acrop">Edges after shifting</label>
+        <select id="acrop"><option value="auto">Auto-crop to the area every frame covers</option><option value="none">No crop (white fill)</option></select>
+        <div class="hint" id="acropHint"></div>
+      </div>
+      <div class="hint">Switch the main view to Align, then drag the frame or use the arrow keys (Shift = 10 px). [ and ] change frame. Frame 1 stays put; shifts are in pixels of frame 1's image. Click a frame in the list to pick it.</div>
+    </div>
+
     <div class="row">
       <div><label for="aw">Width (<span class="u">in</span>)</label><input id="aw" type="number" step="any" min="0" value="11"></div>
       <div><label for="ah">Height (<span class="u">in</span>)</label><input id="ah" type="number" step="any" min="0" value="8.5"></div>
@@ -202,11 +243,23 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
 
 <main>
   <div class="sheet" id="patSheet"><canvas id="cv" width="10" height="10"></canvas></div>
+  <div id="viewBar" hidden>
+    <div class="seg">
+      <label><input type="radio" name="view" value="preview" checked><span>Preview</span></label>
+      <label><input type="radio" name="view" value="align"><span>Align</span></label>
+    </div>
+  </div>
   <div class="sheet" id="animSheet" hidden><canvas id="acv" width="10" height="10"></canvas></div>
+  <div class="sheet" id="alignSheet" hidden><canvas id="algn" width="10" height="10" tabindex="0" aria-label="Frame alignment"></canvas></div>
   <div id="animBar" hidden>
     <button id="play" type="button">Play</button>
     <input id="fslide" type="range" min="1" max="2" step="1" value="1" aria-label="Frame">
     <span id="flab"></span>
+  </div>
+  <div id="alignBar" hidden>
+    <button id="alprev" type="button" class="alt" aria-label="Previous frame">◀</button>
+    <span id="allab"></span>
+    <button id="alnext" type="button" class="alt" aria-label="Next frame">▶</button>
   </div>
   <p id="info"></p>
   <p id="warn"></p>
@@ -215,6 +268,9 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
 
 <script>
 /* Changelog
+   v0.9  Frame alignment: new Align view with a reference overlay (transparency or cyan/red tint), per-frame
+         X/Y shifts in pixels (drag, arrow keys, number fields), align to the previous frame or frame 1, and
+         auto-crop to the area every frame covers (or no crop with white fill).
    v0.8  Animation frames can be black and white (default) or greyscale; the threshold control only shows
          for black and white.
    v0.7  Animation frames are now pure black and white (threshold) instead of greyscale. The threshold is
@@ -230,7 +286,7 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
          draw each edge once; preview updates are debounced.
    v0.2  Penrose tiling pattern; version label.
    v0.1  Lines, square, isometric and hex patterns; PNG/SVG export. */
-const VERSION = 'v0.8';
+const VERSION = 'v0.9';
 const $ = id => document.getElementById(id);
 const f = n => Math.round(n * 1e5) / 1e5;
 const INCH = { in: 1, mm: 1 / 25.4 };
@@ -524,6 +580,8 @@ function draw() { if (mode === 'pattern') render(); else renderAnim(); }
 function amodel() {
   const u = INCH[unit], N = FR.length;
   if (N < 2) return { err: 'Add at least two frames (up to ' + MAXF + ') to build an animation.' };
+  const geo = geom(), crop = $('acrop').value === 'auto', reg = region(geo, crop);
+  if (!(reg.w >= 1 && reg.h >= 1)) return { err: 'After shifting, the frames no longer overlap. Reduce the shifts or turn cropping off.' };
   const W = num('aw') * u, H = num('ah') * u, b = (num('aborder') || 0) * u, dpi = num('adpi'), P0 = num('aperiod') * u;
   if (![W, H, P0, dpi].every(v => v > 0) || !(b >= 0)) return { err: 'Enter positive values for size, resolution and line spacing.' };
   const pxW = Math.round(W * dpi), pxH = Math.round(H * dpi), bpx = Math.round(b * dpi);
@@ -531,7 +589,7 @@ function amodel() {
   const pwMax = pxW - 2 * bpx, phPx = pxH - 2 * bpx;
   if (phPx < 1 || pwMax < Ppx) return { err: 'The border is too large, or the line spacing too wide, for this sheet.' };
   const nP = Math.floor(pwMax / Ppx), x0 = bpx + Math.floor((pwMax - nP * Ppx) / 2);
-  return { N, W, H, b, dpi, pxW, pxH, S, Ppx, P: Ppx / dpi, nP, x0, y0: bpx, phPx,
+  return { N, geo, reg, crop, W, H, b, dpi, pxW, pxH, S, Ppx, P: Ppx / dpi, nP, x0, y0: bpx, phPx,
            rw: nP * Ppx / dpi, rh: phPx / dpi, fit: $('fit').value, tone: $('tone').value,
            marks: $('marks').checked && b >= 0.2, mirror: $('mirror').checked };
 }
@@ -563,17 +621,20 @@ function otsu(h) {                     // best black/white split of a 256-bin hi
 }
 
 function buildFrames(m, rows, thr) {    // one canvas per frame: nP columns (one per period) by `rows`, black/white or greyscale
-  const raw = FR.map(fr => {
-    const iw = fr.img.naturalWidth, ih = fr.img.naturalHeight;
-    const k = (m.fit === 'fill' ? Math.max : Math.min)(m.rw / iw, m.rh / ih);   // inches per source pixel
-    const dw = iw * k, dh = ih * k, dx = (m.rw - dw) / 2, dy = (m.rh - dh) / 2;
+  const R = m.reg, k = (m.fit === 'fill' ? Math.max : Math.min)(m.rw / R.w, m.rh / R.h);   // inches per frame-1 pixel
+  const ow = R.w * k, oh = R.h * k, ox = (m.rw - ow) / 2, oy = (m.rh - oh) / 2;                // where the kept region sits
+  const raw = FR.map((fr, i) => {
+    const gm = m.geo[i], dw = gm.w * k, dh = gm.h * k, dx = ox + (gm.x - R.x) * k, dy = oy + (gm.y - R.y) * k;
     const src = shrinkTo(fr.img, dw / m.P, dh * rows / m.rh);
     const c = document.createElement('canvas'); c.width = m.nP; c.height = rows;
     const x = c.getContext('2d', { willReadFrequently: true });
-    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, rows);       // transparent frames and fit bars land on white
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, rows);       // transparent frames, fit bars and shifted-in gaps land on white
     x.imageSmoothingQuality = 'high';
+    x.save();
     x.setTransform(1 / m.P, 0, 0, rows / m.rh, 0, 0);
+    x.beginPath(); x.rect(ox, oy, ow, oh); x.clip();             // nothing outside the kept region
     x.drawImage(src, dx, dy, dw, dh);
+    x.restore();
     x.setTransform(1, 0, 0, 1, 0, 0);
     const d = x.getImageData(0, 0, c.width, rows), a = d.data, g = new Uint8Array(a.length / 4);
     for (let i = 0, n = 0; i < a.length; i += 4, n++) g[n] = Math.round(0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2]);
@@ -654,6 +715,7 @@ function renderAnim() {
     x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 360);
     x.fillStyle = '#888'; x.font = '20px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('Nothing to preview yet', 300, 185);
     $('flab').textContent = '';
+    drawAlign();
     return;
   }
   alast = m;
@@ -663,10 +725,12 @@ function renderAnim() {
   if (slitMm < 0.15) warns.push(`The overlay slit is only ${slitMm.toFixed(2)} mm and may close up when printed. Raise the line spacing or use fewer frames.`);
   if (m.N > 10) warns.push('More than 10 frames makes the image quite dim; 6 to 8 usually looks best.');
   if ($('marks').checked && !m.marks) warns.push('Registration marks need a blank border of at least 0.2 in.');
+  if (m.geo.some(g => Math.abs(g.h / g.w - m.geo[0].h / m.geo[0].w) > 0.01)) warns.push("Frames have different shapes. Alignment places them top-left on frame 1's scale.");
   if (loadMsg) warns.push(loadMsg);
   $('aperiodHint').textContent = `Snapped to ${+(m.P / INCH[unit]).toFixed(dg)} ${unit} (${m.Ppx} px): each strip is ${m.S} px, ${slitMm.toFixed(2)} mm.`;
   const sz = x => +(x / INCH[unit]).toFixed(unit === 'in' ? 3 : 1);
   info.textContent = `${m.N} frames · ${sz(m.W)} × ${sz(m.H)} ${unit} · ${m.pxW} × ${m.pxH} px (${mp.toFixed(1)} MP) · ${m.nP} periods across. ` +
+    (FR.some(fr => fr.dx || fr.dy) ? (m.crop ? `Aligned and cropped to ${Math.round(m.reg.w)} × ${Math.round(m.reg.h)} px of frame 1's ${Math.round(m.geo[0].w)} × ${Math.round(m.geo[0].h)}. ` : 'Aligned, no crop (white fill). ') : '') +
     'The preview simulates the view through the overlay. Print both files at 100% (actual size).';
   warn.textContent = warns.join(' ');
   off(false); $('dlimg').disabled = $('dlov').disabled = tooBig;
@@ -683,7 +747,153 @@ function renderAnim() {
   const cv = $('acv'); cv.width = Math.round(m.W * s); cv.height = Math.round(m.H * s);
   $('fslide').max = m.N; curFrame = Math.min(curFrame, m.N - 1); $('fslide').value = curFrame + 1;
   drawPreview();
+  drawAlign();
 }
+
+/* ---------- Alignment ----------
+   Every frame gets an integer shift (dx, dy) in pixels of frame 1's image (frames of other sizes are first scaled
+   to frame 1's width). Frame 1 never moves. The kept region is either the area every shifted frame covers
+   (auto-crop) or frame 1's own rectangle (no crop, white fill); it is then fitted or filled into the picture area. */
+let view = 'preview', alSel = 1, alView = null, alS = 1, alDrag = null;
+const geom = () => {
+  FR[0].dx = FR[0].dy = 0;
+  const w0 = FR[0].img.naturalWidth;
+  return FR.map(fr => { const sc = w0 / fr.img.naturalWidth; return { x: fr.dx, y: fr.dy, w: fr.img.naturalWidth * sc, h: fr.img.naturalHeight * sc }; });
+};
+function region(geo, crop) {
+  if (!crop) return { x: 0, y: 0, w: geo[0].w, h: geo[0].h };
+  let x0 = -Infinity, y0 = -Infinity, x1 = Infinity, y1 = Infinity;
+  for (const g of geo) { x0 = Math.max(x0, g.x); y0 = Math.max(y0, g.y); x1 = Math.min(x1, g.x + g.w); y1 = Math.min(y1, g.y + g.h); }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+const alRef = () => (alSel <= 1 || $('alref').value === 'first') ? 0 : alSel - 1;
+function thumb(fr) {                    // a screen-sized copy, so dragging stays smooth with big photos
+  if (!fr.th) {
+    const iw = fr.img.naturalWidth, ih = fr.img.naturalHeight, c = Math.min(1, 2000 / Math.max(iw, ih));
+    fr.th = c < 1 ? shrinkTo(fr.img, Math.round(iw * c), Math.round(ih * c)) : fr.img;
+  }
+  return fr.th;
+}
+function applyView() {
+  const a = mode === 'anim', al = a && view === 'align';
+  $('viewBar').hidden = !a;
+  $('animSheet').hidden = $('animBar').hidden = !a || al;
+  $('alignSheet').hidden = $('alignBar').hidden = !al;
+}
+function markSel() {
+  [...$('flist').children].forEach((li, i) => li.classList.toggle('sel', i === alSel));
+}
+function selFrame(i) {
+  alSel = Math.min(Math.max(i, 1), Math.max(1, FR.length - 1));
+  markSel(); drawAlign();
+}
+function drawAlign(drag) {
+  const cv = $('algn'), ctx = cv.getContext('2d'), N = FR.length;
+  $('alx').disabled = $('aly').disabled = $('alreset').disabled = $('alresetall').disabled = N < 2;
+  $('alprev').disabled = N < 2 || alSel <= 1; $('alnext').disabled = N < 2 || alSel >= N - 1;
+  const tint = $('alstyle').value === 'tint';
+  $('alblendBox').hidden = tint; $('altintHint').hidden = !tint;
+  $('alblendOut').textContent = $('alblend').value + '%';
+  if (N < 2) {
+    cv.width = 600; cv.height = 360;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 600, 360);
+    ctx.fillStyle = '#888'; ctx.font = '20px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Add at least two frames to align', 300, 185);
+    $('allab').textContent = ''; $('alwho').textContent = ''; $('acropHint').textContent = '';
+    return;
+  }
+  alSel = Math.min(Math.max(alSel, 1), N - 1);
+  const ri = alRef(), cur = FR[alSel], ref = FR[ri], geo = geom(), gc = geo[alSel], gr = geo[ri];
+  // view box: every frame plus some room to drag; it only grows (and never mid-drag) so the picture does not jump around
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const g of geo) { x0 = Math.min(x0, g.x); y0 = Math.min(y0, g.y); x1 = Math.max(x1, g.x + g.w); y1 = Math.max(y1, g.y + g.h); }
+  if (!alView || (!drag && (x0 < alView.x || y0 < alView.y || x1 > alView.x + alView.w || y1 > alView.y + alView.h))) {
+    const pad = 0.12 * Math.max(x1 - x0, y1 - y0);
+    alView = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
+  }
+  alS = 1100 / Math.max(alView.w, alView.h);
+  const cw = Math.max(2, Math.round(alView.w * alS)), ch = Math.max(2, Math.round(alView.h * alS));
+  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+  const T = g => [(g.x - alView.x) * alS, (g.y - alView.y) * alS, g.w * alS, g.h * alS];
+  if (!tint) {
+    ctx.globalAlpha = 1; ctx.fillStyle = '#dde1e6'; ctx.fillRect(0, 0, cw, ch);
+    ctx.imageSmoothingQuality = 'high';
+    const op = 1 - $('alblend').value / 100;      // slider is the transparency, so 50% is half see-through
+    for (const [fr, g, a] of [[ref, gr, 1], [cur, gc, op]]) {
+      ctx.globalAlpha = a; ctx.fillStyle = '#fff';
+      ctx.fillRect(...T(g)); ctx.drawImage(thumb(fr), ...T(g));
+    }
+    ctx.globalAlpha = 1;
+  } else {
+    const grab = (fr, g) => {
+      const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.fillStyle = '#fff'; x.fillRect(0, 0, cw, ch); x.imageSmoothingQuality = 'high'; x.drawImage(thumb(fr), ...T(g));
+      return x.getImageData(0, 0, cw, ch).data;
+    };
+    const a = grab(ref, gr), b = grab(cur, gc), out = ctx.createImageData(cw, ch), o = out.data;
+    for (let i = 0; i < o.length; i += 4) {      // reference ink -> cyan, moving-frame ink -> red, both -> black
+      o[i] = 0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2];
+      o[i + 1] = o[i + 2] = 0.2126 * b[i] + 0.7152 * b[i + 1] + 0.0722 * b[i + 2];
+      o[i + 3] = 255;
+    }
+    ctx.putImageData(out, 0, 0);
+  }
+  const box = g => { const [x, y, w, h] = T(g); return [Math.round(x) + .5, Math.round(y) + .5, Math.round(w), Math.round(h)]; };
+  ctx.lineWidth = 1;
+  ctx.setLineDash([6, 4]); ctx.strokeStyle = tint ? '#00a0b0' : '#c0392b'; ctx.strokeRect(...box(gr));
+  ctx.setLineDash([]); ctx.strokeStyle = tint ? '#d33' : '#1d4f9f'; ctx.strokeRect(...box(gc));
+  const reg = region(geo, $('acrop').value === 'auto'), ok = reg.w >= 1 && reg.h >= 1;
+  if (ok) {                                       // dim what the crop (or frame 1's edge, with no crop) will remove
+    const r = T(reg);
+    ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.rect(0, 0, cw, ch); ctx.rect(...r); ctx.fill('evenodd');
+    ctx.setLineDash([4, 3]); ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.strokeRect(...r); ctx.restore();
+  }
+  $('acropHint').textContent = !ok ? 'The frames no longer overlap, so there is nothing to keep.' :
+    $('acrop').value === 'auto' ? `Keeps ${Math.round(reg.w)} × ${Math.round(reg.h)} px of frame 1's ${Math.round(geo[0].w)} × ${Math.round(geo[0].h)}. The dimmed edge is removed.`
+                                : 'Frame 1 sets the edges; anything shifted past them is cut, and gaps are white.';
+  $('allab').textContent = `Frame ${alSel + 1} of ${N}, aligned to ${ri === 0 ? 'frame 1' : 'frame ' + (ri + 1)} (${cur.dx}, ${cur.dy})`;
+  $('alwho').textContent = `· frame ${alSel + 1}`;
+  if (document.activeElement !== $('alx')) $('alx').value = cur.dx;
+  if (document.activeElement !== $('aly')) $('aly').value = cur.dy;
+}
+function setOff(dx, dy, drag) {
+  const fr = FR[alSel]; if (!fr || FR.length < 2) return;
+  fr.dx = dx; fr.dy = dy; drawAlign(drag); schedule();
+}
+{
+  const cv = $('algn');
+  cv.addEventListener('pointerdown', e => {
+    if (FR.length < 2) return;
+    cv.focus(); cv.setPointerCapture(e.pointerId); cv.classList.add('drag');
+    alDrag = { x: e.clientX, y: e.clientY, dx: FR[alSel].dx, dy: FR[alSel].dy };
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!alDrag) return;
+    const w = cv.getBoundingClientRect().width; if (!w) return;
+    const k = alS * w / cv.width;                 // screen pixels per frame-1 pixel
+    setOff(alDrag.dx + Math.round((e.clientX - alDrag.x) / k), alDrag.dy + Math.round((e.clientY - alDrag.y) / k), true);
+  });
+  const end = () => { alDrag = null; cv.classList.remove('drag'); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('keydown', e => {
+    const st = e.shiftKey ? 10 : 1, fr = FR[alSel];
+    const mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
+    if (mv && fr) { e.preventDefault(); setOff(fr.dx + mv[0], fr.dy + mv[1]); }
+    else if (e.key === '[') selFrame(alSel - 1);
+    else if (e.key === ']') selFrame(alSel + 1);
+  });
+}
+$('alx').addEventListener('input', () => { const v = Math.round(parseFloat($('alx').value)); if (isFinite(v) && FR[alSel]) setOff(v, FR[alSel].dy); });
+$('aly').addEventListener('input', () => { const v = Math.round(parseFloat($('aly').value)); if (isFinite(v) && FR[alSel]) setOff(FR[alSel].dx, v); });
+$('alreset').onclick = () => { if (FR[alSel]) setOff(0, 0); };
+$('alresetall').onclick = () => { FR.forEach(fr => { fr.dx = fr.dy = 0; }); alView = null; drawAlign(); schedule(); };
+$('alprev').onclick = () => selFrame(alSel - 1);
+$('alnext').onclick = () => selFrame(alSel + 1);
+['alref', 'alstyle', 'alblend'].forEach(id => $(id).addEventListener('input', () => drawAlign()));
+document.querySelectorAll('input[name=view]').forEach(r => r.onchange = () => {
+  view = r.value; stopPlay(); applyView();
+  if (view === 'align') { alView = null; drawAlign(); $('algn').focus({ preventScroll: true }); }
+});
 
 /* frame list */
 function renderList() {
@@ -693,8 +903,10 @@ function renderList() {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'mini alt';
     b.textContent = txt; b.title = b.ariaLabel = label; b.disabled = !!dis; b.onclick = fn; return b;
   };
+  alSel = Math.min(Math.max(alSel, 1), Math.max(1, FR.length - 1)); alView = null;
   FR.forEach((fr, i) => {
     const li = document.createElement('li');
+    if (i >= 1) { li.classList.add('pick'); li.onclick = e => { if (!e.target.closest('button')) selFrame(i); }; }
     li.innerHTML = '<span class="n"></span><img alt=""><span class="nm"></span><span class="ops"></span>';
     li.querySelector('.n').textContent = i + 1;
     li.querySelector('img').src = fr.url;
@@ -705,6 +917,7 @@ function renderList() {
       btn('✕', 'Remove frame', () => { URL.revokeObjectURL(fr.url); FR.splice(i, 1); loadMsg = ''; renderList(); schedule(); }));
     ul.append(li);
   });
+  markSel();
 }
 $('addf').onclick = () => $('files').click();
 $('clearf').onclick = () => { FR.forEach(fr => URL.revokeObjectURL(fr.url)); FR.length = 0; loadMsg = ''; renderList(); schedule(); };
@@ -716,7 +929,7 @@ $('files').onchange = async e => {
   for (const file of files) {
     if (FR.length >= MAXF) { loadMsg = `Only the first ${MAXF} frames are used.`; break; }
     const url = URL.createObjectURL(file), img = new Image(); img.src = url;
-    try { await img.decode(); if (!img.naturalWidth || !img.naturalHeight) throw 0; FR.push({ name: file.name, url, img }); }
+    try { await img.decode(); if (!img.naturalWidth || !img.naturalHeight) throw 0; FR.push({ name: file.name, url, img, dx: 0, dy: 0 }); }
     catch { URL.revokeObjectURL(url); bad.push(file.name); }
   }
   if (bad.length) loadMsg = `Could not read: ${bad.join(', ')}. ${loadMsg}`.trim();
@@ -737,14 +950,15 @@ document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => {
   mode = r.value;
   const a = mode === 'anim';
   $('patCtl').hidden = $('patSheet').hidden = a;
-  $('animCtl').hidden = $('animSheet').hidden = $('animBar').hidden = !a;
+  $('animCtl').hidden = !a;
+  applyView();
   $('lede').textContent = a ? 'Barrier-grid animation: print the image sheet on paper and the overlay on transparency, then slide the overlay.'
                             : 'Black-on-white patterns sized for printing.';
   if (!a) stopPlay();
   clearTimeout(timer); draw();
 });
 $('thr').addEventListener('input', () => { $('athr').checked = false; });
-['aw', 'ah', 'adpi', 'aperiod', 'aborder', 'fit', 'tone', 'marks', 'mirror', 'thr', 'athr'].forEach(id => $(id).addEventListener('input', schedule));
+['aw', 'ah', 'adpi', 'aperiod', 'aborder', 'fit', 'tone', 'marks', 'mirror', 'thr', 'athr', 'acrop'].forEach(id => $(id).addEventListener('input', schedule));
 
 /* export */
 function exportAnim(kind, btn) {
