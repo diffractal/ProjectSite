@@ -3,34 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moiré pattern maker</title>
+<title>Moiré Pattern Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300&display=swap" rel="stylesheet">
 <style>
 :root{
-  --ink:#16191d; --panel:#f5f6f7; --table:#cdd2d8; --rule:#d8dce1; --field:#fff;
-  --accent:#1d4f9f; --accent-ink:#fff; --warn:#a4400f;
+  --ink:#2e2b3a; --panel:#f5ecdc; --rule:#dccdb3; --field:#fffaf0;
+  --accent:#2f6d73; --accent-ink:#fff7e8; --warn:#b3481c; --sun:#ee9a5a; --sun-ink:#2b1a10;
+  --sky:linear-gradient(180deg,#bfd3d0 0%,#e8d2b4 55%,#eaa98a 100%);
+  --muted:color-mix(in srgb,var(--ink) 62%,transparent);
 }
 @media (prefers-color-scheme:dark){
-  :root{--ink:#e8eaed; --panel:#1b1e22; --table:#2b3036; --rule:#363b42; --field:#23272c;
-        --accent:#7fb0ff; --accent-ink:#0d1b33; --warn:#f0a070;}
+  :root{--ink:#efe6d6; --panel:#1d2330; --rule:#343c4e; --field:#262d3c;
+        --accent:#7cc4c0; --accent-ink:#10222a; --warn:#f2a272; --sun:#f0a35e; --sun-ink:#2b1a10;
+        --sky:linear-gradient(180deg,#27324a 0%,#4a3b52 55%,#7a4b4a 100%);}
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--panel);color:var(--ink);
   font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .app{display:grid;grid-template-columns:22rem 1fr;min-height:100vh}
-aside{padding:1.5rem;display:flex;flex-direction:column;gap:1.1rem;
+aside{padding:1.5rem;display:flex;flex-direction:column;gap:1.4rem;
   position:sticky;top:0;max-height:100vh;overflow:auto;border-right:1px solid var(--rule)}
-h1{margin:0;font:600 1.6rem/1.1 "Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;letter-spacing:-.01em}
-.lede{margin:.3rem 0 0;color:color-mix(in srgb,var(--ink) 65%,transparent);font-size:.9rem}
+.stripes{height:1.1rem;border-radius:4px;
+  background:linear-gradient(180deg,#f0a35e 0 20%,#e0805f 20% 40%,#c4617a 40% 60%,#8a5f8c 60% 80%,#4f7a8f 80% 100%)}
+aside>*{flex-shrink:0}
+h1{margin:.9rem 0 0;font:300 1.4rem/1.2 Jost,Futura,"Century Gothic","Avenir Next","Trebuchet MS",sans-serif;letter-spacing:.14em}
+h2,.disc{margin:0 0 .7rem;font:600 .72rem/1 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+section{display:block}
+.stack{display:flex;flex-direction:column;gap:1rem}
 label,.lab{display:block;font-weight:600;font-size:.85rem;margin-bottom:.3rem}
-.hint{font-weight:400;color:color-mix(in srgb,var(--ink) 62%,transparent);font-size:.8rem;margin-top:.25rem}
+.hint{font-weight:400;color:var(--muted);font-size:.8rem;margin-top:.25rem}
 input[type=number],select{width:100%;padding:.5rem .6rem;border:1px solid var(--rule);border-radius:6px;
   background:var(--field);color:inherit;font:inherit;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--accent);margin:.2rem 0}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
-.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;background:var(--field)}
+.seg.wide{display:flex}.seg.wide label{flex:1;text-align:center}
 .seg label{margin:0;font-weight:500}
 .seg input{position:absolute;opacity:0}
-.seg span{display:block;padding:.35rem .9rem;cursor:pointer}
+.seg span{display:block;padding:.4rem .9rem;cursor:pointer}
 .seg input:checked+span{background:var(--accent);color:var(--accent-ink)}
 .seg input:focus-visible+span,input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .check{display:flex;gap:.5rem;align-items:center;font-weight:500;margin:0}
@@ -38,217 +49,235 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:.2rem 0}
 button{padding:.65rem .8rem;border-radius:6px;border:1px solid var(--accent);font-weight:600;font-size:.95rem;font-family:inherit;
   cursor:pointer;background:var(--accent);color:var(--accent-ink)}
 button.alt{background:transparent;color:var(--accent)}
+button.go{background:var(--sun);border-color:var(--sun);color:var(--sun-ink)}
 button:disabled{opacity:.45;cursor:not-allowed}
-main{background:var(--table);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.9rem;padding:2rem}
+.disc{display:flex;align-items:center;gap:.4rem;background:none;border:0;padding:0;cursor:pointer;width:100%;text-align:left}
+.disc .hint{margin:0;letter-spacing:0;text-transform:none}
+#ftoggle{margin:0}
+.chev{display:inline-block;transition:transform .15s}
+.disc[aria-expanded=false] .chev{transform:rotate(-90deg)}
+.dock{position:sticky;bottom:-1.5rem;margin:0 -1.5rem -1.5rem;padding:.8rem 1.5rem 1.2rem;background:var(--panel);border-top:1px solid var(--rule)}
+main{background:var(--sky) fixed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.9rem;padding:2rem}
 .sheet{background:#fff;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.25),0 14px 34px -10px rgba(0,0,0,.45)}
-canvas{display:block;max-width:100%;max-height:calc(100vh - 8rem)}
-#info{margin:0;text-align:center;font-size:.85rem;font-variant-numeric:tabular-nums;max-width:40rem}
-#warn{margin:0;color:var(--warn);font-size:.85rem;text-align:center;max-width:40rem;min-height:1.2em}
-footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb,var(--ink) 55%,transparent);font-variant-numeric:tabular-nums}
+canvas{display:block;max-width:100%;max-height:calc(100vh - 12rem)}
+.pill{margin:0;text-align:center;font-size:.85rem;max-width:40rem;padding:.3rem .8rem;border-radius:8px;
+  background:color-mix(in srgb,var(--panel) 82%,transparent)}
+.pill:empty{display:none}
+#info{font-variant-numeric:tabular-nums}
+#warn{color:var(--warn)}
+footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+body.dropping main{outline:3px dashed var(--accent);outline-offset:-14px}
 @media (max-width:820px){
   .app{grid-template-columns:1fr} aside{position:static;max-height:none;border:0}
   main{padding:1rem 1rem 2rem} canvas{max-height:none}
 }
 
 [hidden]{display:none !important}
-.grp{display:flex;flex-direction:column;gap:1.1rem}
-#flist{list-style:none;margin:.6rem 0 0;padding:0;display:flex;flex-direction:column;gap:.35rem}
-#flist li{display:grid;grid-template-columns:1.2rem 2.6rem 1fr auto;gap:.5rem;align-items:center;font-size:.8rem}
-#flist .n{font-variant-numeric:tabular-nums;text-align:right;color:color-mix(in srgb,var(--ink) 62%,transparent)}
+.grp{display:flex;flex-direction:column;gap:1.4rem}
+#flist{list-style:none;margin:.6rem 0 0;padding:0;display:flex;flex-direction:column;gap:.25rem}
+#flist li{display:grid;grid-template-columns:1.2rem 2.6rem 1fr auto;gap:.5rem;align-items:center;font-size:.8rem;padding:.1rem .25rem;border-radius:4px}
+#flist .n{font-variant-numeric:tabular-nums;text-align:right;color:var(--muted)}
 #flist img{width:2.6rem;height:1.9rem;object-fit:cover;border:1px solid var(--rule);border-radius:3px;background:#fff}
 #flist .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #flist .ops{display:flex;gap:.2rem}
-.mini{padding:.15rem .45rem;font-size:.8rem;line-height:1.2;border-radius:4px}
+#flist li.sel{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+#flist li.pick .nm,#flist li.pick img{cursor:pointer}
+#flist.compact{flex-direction:row;flex-wrap:wrap;gap:.3rem}
+#flist.compact li{display:block;position:relative;padding:.15rem}
+#flist.compact .nm,#flist.compact .ops{display:none}
+#flist.compact .n{position:absolute;left:.2rem;top:.15rem;z-index:1;font-size:.65rem;line-height:1;padding:.1rem .2rem;border-radius:3px;background:var(--panel);color:var(--ink)}
+.mini{padding:.2rem .5rem;font-size:.8rem;line-height:1.2;border-radius:4px}
 #animBar{display:flex;align-items:center;gap:.8rem;width:min(100%,34rem)}
 #animBar button{min-width:5rem}
 #animBar input{flex:1}
 #flab{font-size:.85rem;white-space:nowrap;font-variant-numeric:tabular-nums}
-#viewBar{display:flex;justify-content:center}
-#alignBar{display:flex;align-items:center;justify-content:center;gap:.8rem;width:min(100%,34rem)}
-#alignBar button{min-width:3rem}
-#allab{font-size:.85rem;font-variant-numeric:tabular-nums;text-align:center}
+.toolbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.6rem 1rem;width:100%;max-width:58rem;
+  padding:.6rem .8rem;border-radius:10px;border:1px solid var(--rule);background:color-mix(in srgb,var(--panel) 90%,transparent)}
+#viewBar{width:auto;justify-content:center;padding:.35rem}
+.toolbar .f{display:flex;flex-direction:column;gap:.2rem}
+.toolbar .f label{margin:0;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.toolbar select,.toolbar input[type=number]{width:auto;padding:.3rem .45rem;font-size:.85rem}
+.toolbar input[type=number]{width:4.6rem}
+.toolbar input[type=range]{width:7.5rem;margin:.3rem 0}
+.navrow{display:flex;align-items:center;gap:.4rem}
+#allab{font-size:.85rem;font-variant-numeric:tabular-nums;min-width:3.5rem;text-align:center}
+.sw{display:inline-block;width:.7rem;height:.7rem;border-radius:2px;vertical-align:-1px;margin:0 .25rem 0 .5rem}
+.note{flex-basis:100%;font-size:.8rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:.2rem 1rem}
 #algn{cursor:grab;touch-action:none}
 #algn.drag{cursor:grabbing}
 #algn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-#flist li{padding:.1rem .25rem;border-radius:4px}
-#flist li.sel{background:color-mix(in srgb,var(--accent) 18%,transparent)}
-#flist li.pick .nm,#flist li.pick img{cursor:pointer}
 </style>
 </head>
 <body>
 <div class="app">
 <aside>
   <div>
-    <h1>Moiré pattern maker</h1>
-    <p class="lede" id="lede">Black-on-white patterns sized for printing.</p>
+    <div class="stripes" aria-hidden="true"></div>
+    <h1>Moiré Pattern Maker</h1>
   </div>
 
-  <div>
-    <span class="lab">Mode</span>
-    <div class="seg">
-      <label><input type="radio" name="mode" value="pattern" checked><span>Patterns</span></label>
-      <label><input type="radio" name="mode" value="anim"><span>Animation</span></label>
-    </div>
-  </div>
-
-  <div>
-    <span class="lab">Units</span>
-    <div class="seg">
-      <label><input type="radio" name="unit" value="in" checked><span>inches</span></label>
-      <label><input type="radio" name="unit" value="mm"><span>mm</span></label>
-    </div>
+  <div class="seg wide" role="radiogroup" aria-label="Mode">
+    <label><input type="radio" name="mode" value="pattern" checked><span>Patterns</span></label>
+    <label><input type="radio" name="mode" value="anim"><span>Animation</span></label>
   </div>
 
   <div class="grp" id="patCtl">
-    <div>
-      <label for="pattern">Pattern</label>
-      <select id="pattern"></select>
-    </div>
+    <section>
+      <h2>Pattern</h2>
+      <div class="stack">
+        <div>
+          <label for="pattern">Pattern</label>
+          <select id="pattern"></select>
+        </div>
+        <div>
+          <label for="pitch">Grid spacing (in)</label>
+          <input id="pitch" type="number" step="any" min="0" value="0.1">
+          <div class="hint" id="pitchHint"></div>
+        </div>
+        <div>
+          <label for="duty"><span id="dutyName">Line thickness</span>: <span id="dutyOut"></span></label>
+          <input id="duty" type="range" min="1" max="90" step="0.1" value="50">
+          <label class="check"><input id="auto" type="checkbox" checked> Auto: about 50% of the area black</label>
+        </div>
+        <label class="check"><input id="invert" type="checkbox"> Invert (white lines on black)</label>
+      </div>
+    </section>
 
-    <div class="row">
-      <div><label for="w">Width (<span class="u">in</span>)</label><input id="w" type="number" step="any" min="0" value="8.5"></div>
-      <div><label for="h">Height (<span class="u">in</span>)</label><input id="h" type="number" step="any" min="0" value="11"></div>
-    </div>
+    <section>
+      <h2>Sheet</h2>
+      <div class="stack">
+        <div class="row">
+          <div><label for="w">Width (in)</label><input id="w" type="number" step="any" min="0" value="8.5"></div>
+          <div><label for="h">Height (in)</label><input id="h" type="number" step="any" min="0" value="11"></div>
+        </div>
+        <div class="row">
+          <div><label for="dpi">Pixels per inch</label><input id="dpi" type="number" step="50" min="50" value="600"></div>
+          <div><label for="border" title="Margin around the pattern with no lines">Blank border (in)</label><input id="border" type="number" step="any" min="0" value="0.5"></div>
+        </div>
+      </div>
+    </section>
 
-    <div>
-      <label for="dpi">Resolution (pixels per inch)</label>
-      <input id="dpi" type="number" step="50" min="50" value="600">
-    </div>
-
-    <div>
-      <label for="pitch">Grid spacing (<span class="u">in</span>)</label>
-      <input id="pitch" type="number" step="any" min="0" value="0.1">
-      <div class="hint" id="pitchHint"></div>
-    </div>
-
-    <div>
-      <label for="duty"><span id="dutyName">Line thickness</span>: <span id="dutyOut"></span></label>
-      <input id="duty" type="range" min="1" max="90" step="0.1" value="50">
-      <label class="check"><input id="auto" type="checkbox" checked> Auto: about 50% of the area black</label>
-    </div>
-
-    <div>
-      <label for="border">Blank border (<span class="u">in</span>)</label>
-      <input id="border" type="number" step="any" min="0" value="0.5">
-      <div class="hint">Margin around the pattern with no lines.</div>
-    </div>
-
-    <label class="check"><input id="invert" type="checkbox"> Invert (white lines on black)</label>
-
-    <div class="btns">
-      <button id="png">Download PNG</button>
+    <div class="btns dock">
+      <button id="png" class="go">Download PNG</button>
       <button id="svg" class="alt">Download SVG</button>
     </div>
   </div>
 
   <div class="grp" id="animCtl" hidden>
-    <div>
-      <span class="lab">Frames <span id="fcount" class="hint"></span></span>
+    <section>
+      <h2 style="margin:0"><button type="button" class="disc" id="ftoggle" aria-expanded="true" aria-controls="flist"><span class="chev" aria-hidden="true">▾</span><span>Frames</span><span id="fcount" class="hint"></span></button></h2>
       <input id="files" type="file" accept="image/*" multiple hidden>
-      <div class="btns">
+      <div class="btns" style="margin-top:.7rem">
         <button id="addf" type="button">Add images…</button>
         <button id="clearf" type="button" class="alt">Clear all</button>
       </div>
       <ul id="flist"></ul>
-      <div class="hint">Frame 1 shows when the two sheets are lined up. Sliding the overlay to the right steps through the frames, and it loops. 6 to 8 frames works well; more frames make the image dimmer. New files are added in filename order.</div>
-    </div>
+    </section>
 
-    <div class="grp">
-      <span class="lab">Alignment <span id="alwho" class="hint"></span></span>
-      <div class="row">
-        <div><label for="alx">Shift X (px)</label><input id="alx" type="number" step="1" value="0"></div>
-        <div><label for="aly">Shift Y (px)</label><input id="aly" type="number" step="1" value="0"></div>
+    <section>
+      <h2>Sheet</h2>
+      <div class="stack">
+        <div class="row">
+          <div><label for="aw">Width (in)</label><input id="aw" type="number" step="any" min="0" value="11"></div>
+          <div><label for="ah">Height (in)</label><input id="ah" type="number" step="any" min="0" value="8.5"></div>
+        </div>
+        <div class="row">
+          <div><label for="adpi">Pixels per inch</label><input id="adpi" type="number" step="50" min="50" value="1200"></div>
+          <div><label for="aborder" title="Margin around the picture. Registration marks sit in it.">Blank border (in)</label><input id="aborder" type="number" step="any" min="0" value="0.5"></div>
+        </div>
+        <div>
+          <label for="aperiod">Overlay line spacing (in)</label>
+          <input id="aperiod" type="number" step="any" min="0" value="0.08">
+          <div class="hint">One full animation cycle. Each frame gets 1/N of it. <span id="aperiodHint"></span></div>
+        </div>
       </div>
-      <div class="btns">
-        <button id="alreset" type="button" class="alt">Reset this frame</button>
-        <button id="alresetall" type="button" class="alt">Reset all</button>
+    </section>
+
+    <section>
+      <h2>Look</h2>
+      <div class="stack">
+        <div>
+          <label for="fit">Frame scaling</label>
+          <select id="fit">
+            <option value="fit">Fit (whole frame, white bars if needed)</option>
+            <option value="fill">Fill (crop to cover the picture area)</option>
+          </select>
+        </div>
+        <div>
+          <label for="tone">Frame tones</label>
+          <select id="tone">
+            <option value="bw">Black and white</option>
+            <option value="grey">Greyscale</option>
+          </select>
+        </div>
+        <div id="thrBox">
+          <label for="thr">Black / white threshold: <span id="thrOut"></span></label>
+          <input id="thr" type="range" min="1" max="99" step="1" value="50">
+          <label class="check"><input id="athr" type="checkbox" checked> Auto: best split across all frames</label>
+          <div class="hint">Pixels darker than the threshold print black, everything else white. Raise it to thicken soft or faint lines.</div>
+        </div>
       </div>
-      <div>
-        <label for="alref">Align to</label>
-        <select id="alref"><option value="prev">Previous frame</option><option value="first">Frame 1</option></select>
+    </section>
+
+    <section>
+      <h2>Print</h2>
+      <div class="stack">
+        <label class="check"><input id="marks" type="checkbox" checked> Registration marks</label>
+        <label class="check"><input id="mirror" type="checkbox"> Mirror overlay (to print on the back)</label>
       </div>
-      <div>
-        <label for="alstyle">Overlay style</label>
-        <select id="alstyle"><option value="blend">Transparency</option><option value="tint">Tinted (cyan / red)</option></select>
-      </div>
-      <div id="alblendBox">
-        <label for="alblend">Transparency of this frame: <span id="alblendOut">50%</span></label>
-        <input id="alblend" type="range" min="5" max="95" step="5" value="50">
-      </div>
-      <div id="altintHint" class="hint" hidden>Cyan lines are the reference frame, red lines are the frame you are moving, black is where they overlap.</div>
-      <div>
-        <label for="acrop">Edges after shifting</label>
-        <select id="acrop"><option value="auto">Auto-crop to the area every frame covers</option><option value="none">No crop (white fill)</option></select>
-        <div class="hint" id="acropHint"></div>
-      </div>
-      <div class="hint">Switch the main view to Align, then drag the frame or use the arrow keys (Shift = 10 px). [ and ] change frame. Frame 1 stays put; shifts are in pixels of frame 1's image. Click a frame in the list to pick it.</div>
-    </div>
+    </section>
 
-    <div class="row">
-      <div><label for="aw">Width (<span class="u">in</span>)</label><input id="aw" type="number" step="any" min="0" value="11"></div>
-      <div><label for="ah">Height (<span class="u">in</span>)</label><input id="ah" type="number" step="any" min="0" value="8.5"></div>
-    </div>
-
-    <div>
-      <label for="adpi">Resolution (pixels per inch)</label>
-      <input id="adpi" type="number" step="50" min="50" value="1200">
-    </div>
-
-    <div>
-      <label for="aperiod">Overlay line spacing (<span class="u">in</span>)</label>
-      <input id="aperiod" type="number" step="any" min="0" value="0.08">
-      <div class="hint">One full animation cycle. Each frame gets 1/N of it. <span id="aperiodHint"></span></div>
-    </div>
-
-    <div>
-      <label for="fit">Frame scaling</label>
-      <select id="fit">
-        <option value="fit">Fit (whole frame, white bars if needed)</option>
-        <option value="fill">Fill (crop to cover the picture area)</option>
-      </select>
-    </div>
-
-    <div>
-      <label for="tone">Frame tones</label>
-      <select id="tone">
-        <option value="bw">Black and white</option>
-        <option value="grey">Greyscale</option>
-      </select>
-    </div>
-
-    <div id="thrBox">
-      <label for="thr">Black / white threshold: <span id="thrOut"></span></label>
-      <input id="thr" type="range" min="1" max="99" step="1" value="50">
-      <label class="check"><input id="athr" type="checkbox" checked> Auto: best split across all frames</label>
-      <div class="hint">Pixels darker than the threshold print black, everything else white. Raise it to thicken soft or faint lines.</div>
-    </div>
-
-    <div>
-      <label for="aborder">Blank border (<span class="u">in</span>)</label>
-      <input id="aborder" type="number" step="any" min="0" value="0.5">
-      <div class="hint">Margin around the picture. Registration marks sit in it.</div>
-    </div>
-
-    <label class="check"><input id="marks" type="checkbox" checked> Registration marks</label>
-    <label class="check"><input id="mirror" type="checkbox"> Mirror overlay (to print on the back)</label>
-
-    <div class="btns">
-      <button id="dlimg" type="button">Image sheet PNG</button>
+    <div class="btns dock">
+      <button id="dlimg" type="button" class="go">Image sheet PNG</button>
       <button id="dlov" type="button" class="alt">Overlay PNG</button>
     </div>
   </div>
 
-  <footer>Moiré pattern maker <span id="ver"></span></footer>
+  <footer>Moiré Pattern Maker <span id="ver"></span></footer>
 </aside>
 
 <main>
-  <div class="sheet" id="patSheet"><canvas id="cv" width="10" height="10"></canvas></div>
-  <div id="viewBar" hidden>
-    <div class="seg">
+  <div id="viewBar" class="toolbar" hidden>
+    <div class="seg" role="radiogroup" aria-label="View">
       <label><input type="radio" name="view" value="preview" checked><span>Preview</span></label>
       <label><input type="radio" name="view" value="align"><span>Align</span></label>
     </div>
   </div>
+  <div id="alignTools" class="toolbar" hidden>
+    <div class="f"><label>Frame</label>
+      <div class="navrow">
+        <button id="alprev" type="button" class="mini alt" aria-label="Previous frame" title="Previous frame ( [ )">◀</button>
+        <span id="allab"></span>
+        <button id="alnext" type="button" class="mini alt" aria-label="Next frame" title="Next frame ( ] )">▶</button>
+      </div>
+    </div>
+    <div class="f"><label for="alref">Align to</label>
+      <select id="alref"><option value="prev">Previous frame</option><option value="first">Frame 1</option></select>
+    </div>
+    <div class="f"><label for="alstyle">Overlay</label>
+      <select id="alstyle"><option value="blend">Transparency</option><option value="tint">Tinted</option></select>
+    </div>
+    <div class="f" id="alblendBox"><label for="alblend">Transparency <span id="alblendOut">50%</span></label>
+      <input id="alblend" type="range" min="5" max="95" step="5" value="50">
+    </div>
+    <div class="f" id="altintHint" hidden><label>Key</label>
+      <span style="font-size:.85rem;padding:.3rem 0"><i class="sw" style="background:#00c8d8;margin-left:0"></i>reference<i class="sw" style="background:#e03030"></i>this frame</span>
+    </div>
+    <div class="f"><label for="alx">Shift X (px)</label><input id="alx" type="number" step="1" value="0"></div>
+    <div class="f"><label for="aly">Shift Y (px)</label><input id="aly" type="number" step="1" value="0"></div>
+    <div class="f"><label>&nbsp;</label>
+      <div class="navrow">
+        <button id="alreset" type="button" class="mini alt">Reset frame</button>
+        <button id="alresetall" type="button" class="mini alt">Reset all</button>
+      </div>
+    </div>
+    <div class="f"><label for="acrop">Edges</label>
+      <select id="acrop"><option value="auto">Auto-crop</option><option value="none">No crop (white fill)</option></select>
+    </div>
+    <div class="note"><span id="acropHint"></span><span>Drag the frame, or use the arrow keys (Shift = 10 px). [ and ] switch frames. Shifts are in pixels of frame 1.</span></div>
+  </div>
+
+  <div class="sheet" id="patSheet"><canvas id="cv" width="10" height="10"></canvas></div>
   <div class="sheet" id="animSheet" hidden><canvas id="acv" width="10" height="10"></canvas></div>
   <div class="sheet" id="alignSheet" hidden><canvas id="algn" width="10" height="10" tabindex="0" aria-label="Frame alignment"></canvas></div>
   <div id="animBar" hidden>
@@ -256,18 +285,17 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
     <input id="fslide" type="range" min="1" max="2" step="1" value="1" aria-label="Frame">
     <span id="flab"></span>
   </div>
-  <div id="alignBar" hidden>
-    <button id="alprev" type="button" class="alt" aria-label="Previous frame">◀</button>
-    <span id="allab"></span>
-    <button id="alnext" type="button" class="alt" aria-label="Next frame">▶</button>
-  </div>
-  <p id="info"></p>
-  <p id="warn"></p>
+  <p id="info" class="pill"></p>
+  <p id="warn" class="pill"></p>
 </main>
 </div>
 
 <script>
 /* Changelog
+   v0.10 Interface pass: alignment controls moved to a second toolbar that only shows in the Align view; inches
+         only (units switch removed); new sunset colour scheme and title; frame list can collapse to a
+         thumbnail strip; settings grouped into Sheet / Look / Print sections with a pinned download bar;
+         drag images onto the page to add frames.
    v0.9  Frame alignment: new Align view with a reference overlay (transparency or cyan/red tint), per-frame
          X/Y shifts in pixels (drag, arrow keys, number fields), align to the previous frame or frame 1, and
          auto-crop to the area every frame covers (or no crop with white fill).
@@ -286,7 +314,7 @@ footer{margin-top:auto;padding-top:.5rem;font-size:.8rem;color:color-mix(in srgb
          draw each edge once; preview updates are debounced.
    v0.2  Penrose tiling pattern; version label.
    v0.1  Lines, square, isometric and hex patterns; PNG/SVG export. */
-const VERSION = 'v0.9';
+const VERSION = 'v0.10';
 const $ = id => document.getElementById(id);
 const f = n => Math.round(n * 1e5) / 1e5;
 const INCH = { in: 1, mm: 1 / 25.4 };
@@ -516,13 +544,6 @@ function applyAuto() { if ($('auto').checked) $('duty').value = (PATTERNS[$('pat
 $('auto').onchange = () => { applyAuto(); schedule(); };
 $('duty').oninput = () => { $('auto').checked = false; schedule(); };
 $('pattern').onchange = () => { applyAuto(); schedule(); };
-document.querySelectorAll('input[name=unit]').forEach(r => r.onchange = () => {
-  const k = INCH[unit] / INCH[r.value], dp = r.value === 'in' ? 3 : 2;
-  for (const id of ['w', 'h', 'pitch', 'border', 'aw', 'ah', 'aperiod', 'aborder']) { const v = num(id); if (isFinite(v)) $(id).value = +(v * k).toFixed(dp); }
-  unit = r.value;
-  document.querySelectorAll('.u').forEach(e => e.textContent = unit);
-  schedule();
-});
 ['w', 'h', 'dpi', 'pitch', 'border', 'invert'].forEach(id => $(id).addEventListener('input', schedule));
 
 /* ---------- Export ---------- */
@@ -713,7 +734,7 @@ function renderAnim() {
     const cv = $('acv'); cv.width = 600; cv.height = 360;
     const x = cv.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 360);
-    x.fillStyle = '#888'; x.font = '20px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('Nothing to preview yet', 300, 185);
+    x.fillStyle = '#888'; x.font = '20px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText(FR.length ? 'Nothing to preview yet' : 'Drop frame images here, or use Add images', 300, 185);
     $('flab').textContent = '';
     drawAlign();
     return;
@@ -778,7 +799,7 @@ function applyView() {
   const a = mode === 'anim', al = a && view === 'align';
   $('viewBar').hidden = !a;
   $('animSheet').hidden = $('animBar').hidden = !a || al;
-  $('alignSheet').hidden = $('alignBar').hidden = !al;
+  $('alignSheet').hidden = $('alignTools').hidden = !al;
 }
 function markSel() {
   [...$('flist').children].forEach((li, i) => li.classList.toggle('sel', i === alSel));
@@ -798,7 +819,7 @@ function drawAlign(drag) {
     cv.width = 600; cv.height = 360;
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 600, 360);
     ctx.fillStyle = '#888'; ctx.font = '20px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Add at least two frames to align', 300, 185);
-    $('allab').textContent = ''; $('alwho').textContent = ''; $('acropHint').textContent = '';
+    $('allab').textContent = ''; $('acropHint').textContent = '';
     return;
   }
   alSel = Math.min(Math.max(alSel, 1), N - 1);
@@ -849,10 +870,9 @@ function drawAlign(drag) {
     ctx.setLineDash([4, 3]); ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.strokeRect(...r); ctx.restore();
   }
   $('acropHint').textContent = !ok ? 'The frames no longer overlap, so there is nothing to keep.' :
-    $('acrop').value === 'auto' ? `Keeps ${Math.round(reg.w)} × ${Math.round(reg.h)} px of frame 1's ${Math.round(geo[0].w)} × ${Math.round(geo[0].h)}. The dimmed edge is removed.`
+    $('acrop').value === 'auto' ? `Keeps ${Math.round(reg.w)} × ${Math.round(reg.h)} px of frame 1's ${Math.round(geo[0].w)} × ${Math.round(geo[0].h)}. The dimmed edge is cut.`
                                 : 'Frame 1 sets the edges; anything shifted past them is cut, and gaps are white.';
-  $('allab').textContent = `Frame ${alSel + 1} of ${N}, aligned to ${ri === 0 ? 'frame 1' : 'frame ' + (ri + 1)} (${cur.dx}, ${cur.dy})`;
-  $('alwho').textContent = `· frame ${alSel + 1}`;
+  $('allab').textContent = `${alSel + 1} of ${N}`;
   if (document.activeElement !== $('alx')) $('alx').value = cur.dx;
   if (document.activeElement !== $('aly')) $('aly').value = cur.dy;
 }
@@ -908,7 +928,7 @@ function renderList() {
     const li = document.createElement('li');
     if (i >= 1) { li.classList.add('pick'); li.onclick = e => { if (!e.target.closest('button')) selFrame(i); }; }
     li.innerHTML = '<span class="n"></span><img alt=""><span class="nm"></span><span class="ops"></span>';
-    li.querySelector('.n').textContent = i + 1;
+    li.querySelector('.n').textContent = i + 1; li.title = `${i + 1}: ${fr.name}`;
     li.querySelector('img').src = fr.url;
     const nm = li.querySelector('.nm'); nm.textContent = fr.name; nm.title = fr.name;
     li.querySelector('.ops').append(
@@ -921,10 +941,10 @@ function renderList() {
 }
 $('addf').onclick = () => $('files').click();
 $('clearf').onclick = () => { FR.forEach(fr => URL.revokeObjectURL(fr.url)); FR.length = 0; loadMsg = ''; renderList(); schedule(); };
-$('files').onchange = async e => {
-  const files = [...e.target.files].filter(file => file.type.startsWith('image/'))
+async function addFiles(list) {
+  const files = [...list].filter(file => file.type.startsWith('image/'))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  e.target.value = ''; loadMsg = '';
+  loadMsg = '';
   const bad = [];
   for (const file of files) {
     if (FR.length >= MAXF) { loadMsg = `Only the first ${MAXF} frames are used.`; break; }
@@ -934,7 +954,21 @@ $('files').onchange = async e => {
   }
   if (bad.length) loadMsg = `Could not read: ${bad.join(', ')}. ${loadMsg}`.trim();
   renderList(); schedule();
+}
+$('files').onchange = e => { const l = [...e.target.files]; e.target.value = ''; addFiles(l); };
+$('ftoggle').onclick = () => {
+  const c = $('flist').classList.toggle('compact');
+  $('ftoggle').setAttribute('aria-expanded', String(!c));
 };
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { if (hasFiles(e)) { e.preventDefault(); document.body.classList.add('dropping'); } }));
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+document.addEventListener('drop', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); document.body.classList.remove('dropping');
+  if (mode !== 'anim') { const r = document.querySelector('input[name=mode][value=anim]'); r.checked = true; r.onchange(); }
+  addFiles(e.dataTransfer.files);
+});
 
 /* preview playback */
 function stopPlay() { clearInterval(playTimer); playTimer = null; $('play').textContent = 'Play'; }
@@ -952,8 +986,6 @@ document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => {
   $('patCtl').hidden = $('patSheet').hidden = a;
   $('animCtl').hidden = !a;
   applyView();
-  $('lede').textContent = a ? 'Barrier-grid animation: print the image sheet on paper and the overlay on transparency, then slide the overlay.'
-                            : 'Black-on-white patterns sized for printing.';
   if (!a) stopPlay();
   clearTimeout(timer); draw();
 });
